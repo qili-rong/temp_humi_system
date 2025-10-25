@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>温湿度监控系统</title>
+    <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --pink-primary: #ff6b9d;
+            --pink-light: #ffa8cc;
+            --pink-dark: #e84a84;
+            --blue-primary: #6bc0ff;
+            --blue-light: #9bd4ff;
+            --purple: #ce93ff;
+            --teal: #64ffda;
+            --background: #0f0f1f;
+            --surface: rgba(255, 255, 255, 0.08);
+            --surface-light: rgba(255, 255, 255, 0.12);
+            --text: #ffffff;
+            --text-secondary: #e0e0e0;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', 'SF Pro Display', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, #1a0b2e 0%, #0f0f1f 50%, #0d1f2d 100%);
+            color: var(--text);
+            min-height: 100vh;
+            padding: 20px;
+            overflow-x: hidden;
+            position: relative;
+        }
+        
+        /* 科技感粒子背景 */
+        .particles-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -2;
+        }
+        
+        .particle {
+            position: absolute;
+            background: var(--pink-primary);
+            border-radius: 50%;
+            filter: blur(5px);
+            opacity: 0.6;
+        }
+        
+        /* 甜美光晕背景 */
+        .sweet-glow {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            overflow: hidden;
+        }
+        
+        .glow-orb {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(80px);
+            opacity: 0.3;
+            animation: float-glow 20s infinite ease-in-out;
+        }
+        
+        .glow-1 {
+            width: 500px;
+            height: 500px;
+            background: var(--pink-primary);
+            top: -100px;
+            left: -100px;
+            animation-delay: 0s;
+        }
+        
+        .glow-2 {
+            width: 400px;
+            height: 400px;
+            background: var(--blue-primary);
+            bottom: -100px;
+            right: -100px;
+            animation-delay: 7s;
+        }
+        
+        .glow-3 {
+            width: 300px;
+            height: 300px;
+            background: var(--purple);
+            top: 40%;
+            left: 60%;
+            animation-delay: 14s;
+        }
+        
+        @keyframes float-glow {
+            0%, 100% { transform: translate(0, 0) scale(1); opacity: 0.3; }
+            25% { transform: translate(50px, -30px) scale(1.1); opacity: 0.4; }
+            50% { transform: translate(-30px, 40px) scale(0.9); opacity: 0.25; }
+            75% { transform: translate(-50px, -20px) scale(1.05); opacity: 0.35; }
+        }
+        
+        /* 科技网格线 */
+        .grid-lines {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                linear-gradient(rgba(255, 107, 157, 0.1) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 107, 157, 0.1) 1px, transparent 1px);
+            background-size: 50px 50px;
+            z-index: -1;
+            opacity: 0.3;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        header {
+            text-align: center;
+            margin-bottom: 60px;
+            padding: 40px 0;
+            position: relative;
+        }
+        
+        .tech-logo {
+            width: 120px;
+            height: 120px;
+            background: linear-gradient(135deg, var(--pink-primary), var(--purple));
+            border-radius: 30px;
+            margin: 0 auto 25px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3rem;
+            color: white;
+            box-shadow: 
+                0 10px 30px rgba(255, 107, 157, 0.4),
+                0 0 0 1px rgba(255, 255, 255, 0.1),
+                inset 0 1px 0 rgba(255, 255, 255, 0.2);
+            position: relative;
+            overflow: hidden;
+            transform: perspective(500px) rotateX(5deg);
+            transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        
+        .tech-logo:hover {
+            transform: perspective(500px) rotateX(0deg) translateY(-10px);
+            box-shadow: 
+                0 20px 40px rgba(255, 107, 157, 0.6),
+                0 0 0 1px rgba(255, 255, 255, 0.15),
+                inset 0 1px 0 rgba(255, 255, 255, 0.3);
+        }
+        
+        .tech-logo::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+            transition: left 0.8s;
+        }
+        
+        .tech-logo:hover::before {
+            left: 100%;
+        }
+        
+        h1 {
+            font-size: 3.5rem;
+            margin-bottom: 15px;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--pink-light), var(--blue-light), var(--teal));
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            text-shadow: 0 0 30px rgba(255, 168, 204, 0.5);
+            position: relative;
+            display: inline-block;
+        }
+        
+        h1::after {
+            content: '';
+            position: absolute;
+            bottom: -10px;
+            left: 10%;
+            width: 80%;
+            height: 3px;
+            background: linear-gradient(90deg, transparent, var(--pink-primary), var(--blue-primary), transparent);
+            border-radius: 3px;
+        }
+        
+        .subtitle {
+            font-size: 1.4rem;
+            color: var(--text-secondary);
+            font-weight: 300;
+            margin-top: 20px;
+            letter-spacing: 1px;
+        }
+        
+        .dashboard {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 50px;
+        }
+        
+        @media (max-width: 968px) {
+            .dashboard {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        .sweet-tech-card {
+            background: linear-gradient(135deg, rgba(255, 107, 157, 0.1), rgba(107, 192, 255, 0.1));
+            border-radius: 25px;
+            padding: 35px;
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 
+                0 10px 30px rgba(0, 0, 0, 0.3),
+                inset 0 1px 0 rgba(255, 255, 255, 0.1);
+            position: relative;
+            overflow: hidden;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        
+        .sweet-tech-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--pink-primary), var(--blue-primary), transparent);
+        }
+        
+        .sweet-tech-card:hover {
+            transform: translateY(-10px) scale(1.02);
+            box-shadow: 
+                0 20px 40px rgba(0, 0, 0, 0.4),
+                inset 0 1px 0 rgba(255, 255, 255, 0.15);
+            border-color: rgba(255, 255, 255, 0.2);
+        }
+        
+        .card-header {
+            display: flex;
+            align-items: center;
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .card-icon {
+            width: 70px;
+            height: 70px;
+            border-radius: 20px;
+            background: linear-gradient(135deg, var(--pink-primary), var(--pink-dark));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 20px;
+            font-size: 2rem;
+            color: white;
+            box-shadow: 0 8px 20px rgba(255, 107, 157, 0.4);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .control-card .card-icon {
+            background: linear-gradient(135deg, var(--blue-primary), #4a9eff);
+        }
+        
+        .card-icon::after {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(255,255,255,0.3) 0%, transparent 60%);
+            transform: rotate(30deg);
+        }
+        
+        .card-title {
+            font-size: 1.8rem;
+            font-weight: 600;
+            color: var(--text);
+            text-shadow: 0 0 10px rgba(255, 255, 255, 0.3);
+        }
+        
+        .data-grid {
+            display: grid;
+            gap: 20px;
+        }
+        
+        .data-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 22px 25px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 18px;
+            transition: all 0.3s ease;
+            border: 1px solid transparent;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .data-item::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+            transition: left 0.6s;
+        }
+        
+        .data-item:hover::before {
+            left: 100%;
+        }
+        
+        .data-item:hover {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: rgba(255, 255, 255, 0.1);
+            transform: translateX(8px);
+        }
+        
+        .data-label {
+            display: flex;
+            align-items: center;
+            gap: 18px;
+            font-weight: 500;
+            font-size: 1.2rem;
+        }
+        
+        .data-emoji {
+            font-size: 1.8rem;
+            filter: drop-shadow(0 0 5px currentColor);
+        }
+        
+        .data-value {
+            font-size: 2rem;
+            font-weight: 700;
+            position: relative;
+        }
+        
+        .temperature .data-value {
+            color: var(--pink-light);
+            text-shadow: 0 0 15px var(--pink-primary);
+        }
+        
+        .humidity .data-value {
+            color: var(--blue-light);
+            text-shadow: 0 0 15px var(--blue-primary);
+        }
+        
+        .light .data-value {
+            color: var(--teal);
+            text-shadow: 0 0 15px var(--teal);
+        }
+        
+        .control-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 22px 25px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 18px;
+            margin-bottom: 20px;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .control-item::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+            transition: left 0.6s;
+        }
+        
+        .control-item:hover::before {
+            left: 100%;
+        }
+        
+        .control-item:hover {
+            background: rgba(255, 255, 255, 0.08);
+        }
+        
+        .control-info {
+            display: flex;
+            align-items: center;
+            gap: 18px;
+        }
+        
+        .tech-status {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        
+        .status-dot {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: var(--text-secondary);
+            position: relative;
+            box-shadow: 0 0 10px currentColor;
+        }
+        
+        .status-dot.active {
+            background: var(--teal);
+            animation: pulse-status 2s infinite;
+        }
+        
+        @keyframes pulse-status {
+            0%, 100% { 
+                box-shadow: 0 0 10px var(--teal), 0 0 20px var(--teal);
+            }
+            50% { 
+                box-shadow: 0 0 15px var(--teal), 0 0 30px var(--teal);
+            }
+        }
+        
+        .status-text {
+            font-weight: 500;
+            font-size: 1.2rem;
+        }
+        
+        .sweet-tech-btn {
+            padding: 14px 30px;
+            border: none;
+            border-radius: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 1.1rem;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .sweet-tech-btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+            transition: left 0.6s;
+        }
+        
+        .sweet-tech-btn:hover::before {
+            left: 100%;
+        }
+        
+        .sweet-tech-btn:hover {
+            transform: translateY(-5px) scale(1.05);
+            box-shadow: 0 15px 25px rgba(0, 0, 0, 0.3);
+        }
+        
+        .btn-pink {
+            background: linear-gradient(135deg, var(--pink-primary), var(--pink-dark));
+            color: white;
+            box-shadow: 0 8px 20px rgba(255, 107, 157, 0.4);
+        }
+        
+        .btn-blue {
+            background: linear-gradient(135deg, var(--blue-primary), #4a9eff);
+            color: white;
+            box-shadow: 0 8px 20px rgba(107, 192, 255, 0.4);
+        }
+        
+        .connection-status {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 18px;
+            padding: 22px 35px;
+            border-radius: 18px;
+            margin-top: 40px;
+            background: linear-gradient(135deg, rgba(255, 107, 157, 0.1), rgba(107, 192, 255, 0.1));
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .connection-status::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--pink-primary), var(--blue-primary), transparent);
+        }
+        
+        .connection-info {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        
+        .connection-dot {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: var(--pink-primary);
+            position: relative;
+            box-shadow: 0 0 10px var(--pink-primary);
+        }
+        
+        .connection-dot.connected {
+            background: var(--teal);
+            box-shadow: 0 0 15px var(--teal);
+            animation: pulse-connection 2s infinite;
+        }
+        
+        @keyframes pulse-connection {
+            0%, 100% { 
+                transform: scale(1);
+                box-shadow: 0 0 10px var(--teal), 0 0 20px var(--teal);
+            }
+            50% { 
+                transform: scale(1.1);
+                box-shadow: 0 0 15px var(--teal), 0 0 30px var(--teal);
+            }
+        }
+        
+        /* 响应式调整 */
+        @media (max-width: 768px) {
+            .dashboard {
+                gap: 20px;
+            }
+            
+            .sweet-tech-card {
+                padding: 25px;
+            }
+            
+            h1 {
+                font-size: 2.5rem;
+            }
+            
+            .tech-logo {
+                width: 100px;
+                height: 100px;
+                font-size: 2.5rem;
+            }
+            
+            .control-item {
+                flex-direction: column;
+                gap: 18px;
+                align-items: flex-start;
+            }
+            
+            .sweet-tech-btn {
+                width: 100%;
+                justify-content: center;
+            }
+        }
+        
+        @media (max-width: 480px) {
+            header {
+                margin-bottom: 40px;
+                padding: 20px 0;
+            }
+            
+            h1 {
+                font-size: 2.2rem;
+            }
+            
+            .subtitle {
+                font-size: 1.1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 科技粒子背景 -->
+    <div class="particles-container" id="particles"></div>
+    
+    <!-- 甜美光晕背景 -->
+    <div class="sweet-glow">
+        <div class="glow-orb glow-1"></div>
+        <div class="glow-orb glow-2"></div>
+        <div class="glow-orb glow-3"></div>
+    </div>
+    
+    <!-- 科技网格线 -->
+    <div class="grid-lines"></div>
+    
+    <div class="container">
+        <header>
+            <div class="tech-logo">
+                <i class="fas fa-heartbeat"></i>
+            </div>
+            <h1>温湿度监控系统</h1>
+            <p class="subtitle">甜美的科技，智慧的生活 ✨</p>
+        </header>
+        
+        <div class="dashboard">
+            <div class="sweet-tech-card">
+                <div class="card-header">
+                    <div class="card-icon">
+                        <i class="fas fa-chart-line"></i>
+                    </div>
+                    <h2 class="card-title">环境数据</h2>
+                </div>
+                <div class="data-grid">
+                    <div class="data-item temperature">
+                        <div class="data-label">
+                            <span class="data-emoji">🌡️</span>
+                            <span>温度</span>
+                        </div>
+                        <div class="data-value" id="temperature">-- °C</div>
+                    </div>
+                    <div class="data-item humidity">
+                        <div class="data-label">
+                            <span class="data-emoji">💧</span>
+                            <span>湿度</span>
+                        </div>
+                        <div class="data-value" id="humidity">-- %RH</div>
+                    </div>
+                    <div class="data-item light">
+                        <div class="data-label">
+                            <span class="data-emoji">✨</span>
+                            <span>光照强度</span>
+                        </div>
+                        <div class="data-value" id="lightValue">-- lux</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="sweet-tech-card control-card">
+                <div class="card-header">
+                    <div class="card-icon">
+                        <i class="fas fa-sliders-h"></i>
+                    </div>
+                    <h2 class="card-title">设备控制</h2>
+                </div>
+                <div class="control-item">
+                    <div class="control-info">
+                        <div class="tech-status">
+                            <div class="status-dot" id="lightStatusDot"></div>
+                            <span class="status-text" id="lightStatusText">灯光关闭</span>
+                        </div>
+                    </div>
+                    <button id="LightOn" class="sweet-tech-btn btn-pink">
+                        <i class="fas fa-power-off"></i>
+                        <span>开灯</span>
+                    </button>
+                </div>
+                <div class="control-item">
+                    <div class="control-info">
+                        <div class="tech-status">
+                            <div class="status-dot" id="beepStatusDot"></div>
+                            <span class="status-text" id="beepStatusText">报警关闭</span>
+                        </div>
+                    </div>
+                    <button id="BeepOn" class="sweet-tech-btn btn-blue">
+                        <i class="fas fa-bell"></i>
+                        <span>报警</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <div class="connection-status">
+            <div class="connection-info">
+                <div class="connection-dot" id="connectionDot"></div>
+                <span id="connectionStatus">连接状态: 未连接</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 创建粒子背景
+        function createParticles() {
+            const container = document.getElementById('particles');
+            const particleCount = 50;
+            
+            for (let i = 0; i < particleCount; i++) {
+                const particle = document.createElement('div');
+                particle.classList.add('particle');
+                
+                const size = Math.random() * 6 + 2;
+                particle.style.width = `${size}px`;
+                particle.style.height = `${size}px`;
+                
+                particle.style.left = `${Math.random() * 100}%`;
+                particle.style.top = `${Math.random() * 100}%`;
+                
+                // 随机颜色
+                const colors = ['#ff6b9d', '#6bc0ff', '#ce93ff', '#64ffda'];
+                const color = colors[Math.floor(Math.random() * colors.length)];
+                particle.style.background = color;
+                
+                // 随机动画
+                const duration = Math.random() * 20 + 10;
+                const delay = Math.random() * 5;
+                particle.style.animation = `float-particle ${duration}s ${delay}s infinite linear`;
+                
+                container.appendChild(particle);
+            }
+            
+            // 添加CSS动画
+            const style = document.createElement('style');
+            style.textContent = `
+                @keyframes float-particle {
+                    0% { transform: translate(0, 0) rotate(0deg); opacity: 0; }
+                    10% { opacity: 0.6; }
+                    90% { opacity: 0.6; }
+                    100% { transform: translate(${Math.random() * 100 - 50}px, ${Math.random() * 100 - 50}px) rotate(360deg); opacity: 0; }
+                }
+            `;
+            document.head.appendChild(style);
+        }
+        
+        // 初始化背景
+        createParticles();
+        
+        // 温湿度监控系统代码
+        const deviceId = 'arong';
+        const clientId = 'mqttjs_' + Math.random().toString(16).substr(2, 8);
+        const host = 'ws://121.199.58.170:8083/mqtt';
+
+        const options = {
+            keepalive: 60,
+            clientId: clientId,
+            protocolId: 'MQTT',
+            protocolVersion: 4,
+            clean: true,
+            reconnectPeriod: 1000,
+            connectTimeout: 30 * 1000,
+            will: {
+                topic: 'WillMsg',
+                payload: 'Connection Closed abnormally..!',
+                qos: 0,
+                retain: false
+            },
+        };
+
+        // 连接 MQTT 服务器
+        const client = mqtt.connect(host, options);
+
+        // 如果连接 MQTT 服务器成功
+        client.on('connect', function () {
+            console.log('Connected');
+            document.getElementById('connectionStatus').textContent = '连接状态: 已连接到 MQTT 服务器';
+            document.getElementById('connectionDot').className = 'connection-dot connected';
+
+            // 订阅传感器主题
+            client.subscribe(deviceId + '/sensor/+', function (err) {
+                if (!err) {
+                    console.log('订阅主题: sensor');
+                }
+            });
+
+            // 订阅设备状态主题
+            client.subscribe(deviceId + '/state/+', function (err) {
+                if (!err) {
+                    console.log('订阅主题: state');
+                }
+            });
+        });
+
+        client.on('error', function (error) {
+            console.log('Connection error:', error);
+            document.getElementById('connectionStatus').textContent = '连接状态: 连接错误';
+            document.getElementById('connectionDot').className = 'connection-dot';
+        });
+
+        client.on('reconnect', function () {
+            document.getElementById('connectionStatus').textContent = '连接状态: 正在重新连接...';
+            document.getElementById('connectionDot').className = 'connection-dot';
+        });
+
+        client.on('offline', function () {
+            document.getElementById('connectionStatus').textContent = '连接状态: 离线状态';
+            document.getElementById('connectionDot').className = 'connection-dot';
+        });
+
+        // 接收服务器消息
+        client.on('message', function (topic, message) {
+            console.log('Received Message: ' + topic + ' : ' + message.toString());
+
+            if (topic === deviceId + '/sensor/dht11') {
+                const data = message.toString();
+                // 温度湿度数据是以下划线分隔的字符串，例如 "25.3_60"
+                const parts = data.split('_');
+                if (parts.length === 2) {
+                    document.getElementById('temperature').textContent = parts[0] + ' °C';
+                    document.getElementById('humidity').textContent = parts[1] + ' %RH';
+                }
+            }
+            else if (topic === deviceId + '/state/led') {
+                // 处理 LED 状态更新
+                if (message.toString() === '1') {
+                    document.getElementById('LightOn').innerHTML = '<i class="fas fa-power-off"></i><span>关灯</span>';
+                    document.getElementById('lightStatusText').textContent = '灯光开启';
+                    document.getElementById('lightStatusDot').className = 'status-dot active';
+                } else {
+                    document.getElementById('LightOn').innerHTML = '<i class="fas fa-power-off"></i><span>开灯</span>';
+                    document.getElementById('lightStatusText').textContent = '灯光关闭';
+                    document.getElementById('lightStatusDot').className = 'status-dot';
+                }
+            }
+            else if (topic === deviceId + '/state/beep') {
+                // 处理报警状态更新
+                if (message.toString() === '1') {
+                    document.getElementById('BeepOn').innerHTML = '<i class="fas fa-bell-slash"></i><span>静音</span>';
+                    document.getElementById('beepStatusText').textContent = '报警开启';
+                    document.getElementById('beepStatusDot').className = 'status-dot active';
+                } else {
+                    document.getElementById('BeepOn').innerHTML = '<i class="fas fa-bell"></i><span>报警</span>';
+                    document.getElementById('beepStatusText').textContent = '报警关闭';
+                    document.getElementById('beepStatusDot').className = 'status-dot';
+                }
+            }
+            else if (topic === deviceId + '/state/light') {
+                // 处理光照传感器数据
+                const lightValue = message.toString();
+                document.getElementById('lightValue').textContent = lightValue + ' lux';
+            }
+        });
+
+        // 按钮事件 - 修复版本
+        document.getElementById('LightOn').addEventListener('click', function () {
+            const spanElement = this.querySelector('span');
+            let message;
+            
+            if (spanElement.textContent === '开灯') {
+                message = 'a'; // 开灯命令
+                spanElement.textContent = '关灯';
+                document.getElementById('lightStatusText').textContent = '灯光开启';
+                document.getElementById('lightStatusDot').className = 'status-dot active';
+            } else {
+                message = 'b'; // 关灯命令
+                spanElement.textContent = '开灯';
+                document.getElementById('lightStatusText').textContent = '灯光关闭';
+                document.getElementById('lightStatusDot').className = 'status-dot';
+            }
+            
+            client.publish(deviceId + '/cmd', message);
+        });
+
+        document.getElementById('BeepOn').addEventListener('click', function () {
+            const spanElement = this.querySelector('span');
+            let message;
+            
+            if (spanElement.textContent === '报警') {
+                message = 'c'; // 报警命令
+                spanElement.textContent = '静音';
+                document.getElementById('beepStatusText').textContent = '报警开启';
+                document.getElementById('beepStatusDot').className = 'status-dot active';
+            } else {
+                message = 'd'; // 静音命令
+                spanElement.textContent = '报警';
+                document.getElementById('beepStatusText').textContent = '报警关闭';
+                document.getElementById('beepStatusDot').className = 'status-dot';
+            }
+            
+            client.publish(deviceId + '/cmd', message);
+        });
+    </script>
+</body>
+</html>
