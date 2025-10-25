@@ -7,15 +7,11 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 	{
 		if(cmd == 'a')
 		{
-			HAL_GPIO_WritePin(GPIOA , GPIO_PIN_0, GPIO_PIN_SET);
 			HAL_GPIO_WritePin(GPIOA , GPIO_PIN_1, GPIO_PIN_RESET);
-			HAL_GPIO_WritePin(GPIOC , GPIO_PIN_15 , GPIO_PIN_SET);
 		}
 		else if(cmd == 'b')
 		{
-			HAL_GPIO_WritePin(GPIOA , GPIO_PIN_0, GPIO_PIN_RESET);
 			HAL_GPIO_WritePin(GPIOA , GPIO_PIN_1, GPIO_PIN_SET);
-			HAL_GPIO_WritePin(GPIOC , GPIO_PIN_15 , GPIO_PIN_RESET);
 		}
 		else if(cmd == 'c')
 		{
@@ -25,7 +21,6 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 		{
 			HAL_GPIO_WritePin(GPIOB , GPIO_PIN_10, GPIO_PIN_RESET);
 		}
+		HAL_UART_Receive_IT(&huart2, (uint8_t*)&cmd, sizeof(cmd));
 	}
-	
-	HAL_UART_Receive_IT(&huart2, (uint8_t*)&cmd, sizeof(cmd));
 }

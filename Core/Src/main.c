@@ -18,6 +18,7 @@
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
+#include "adc.h"
 #include "i2c.h"
 #include "tim.h"
 #include "usart.h"
@@ -29,6 +30,7 @@
 #include <stdio.h>
 #include "dht11.h"
 #include "oled.h"
+#include "light_sensor.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -109,9 +111,10 @@ int main(void)
   MX_I2C1_Init();
   MX_TIM2_Init();
   MX_USART2_UART_Init();
+  MX_ADC1_Init();
   /* USER CODE BEGIN 2 */
+	
 // 用中断的方式接收一个字节的数据
-	//HAL_UART_Receive_IT(&huart1, (uint8_t*)&cmd, sizeof(cmd));
 	HAL_UART_Receive_IT(&huart2, (uint8_t*)&cmd, sizeof(cmd));
 
 	HAL_Delay(1000);
@@ -141,7 +144,6 @@ int main(void)
 	uint32_t light;
   while (1)
   {
-		
 		strncpy(line, text + i, 16);
 		OLED_ShowString(0, 0, (uint8_t*)line, 16);
 		i++;
@@ -150,12 +152,14 @@ int main(void)
 		
 		if(cnt % 120 == 0)
 		{
+			cnt = 0;
+			
 			if(DHT11_Get(&temp, &humi))
 			{
 				// 采集失败
 				HAL_GPIO_WritePin(GPIOA, GPIO_PIN_0, GPIO_PIN_SET);
 				HAL_Delay(50);
-				HAL_GPIO_WritePin(GPIOA, GPIO_PIN_0, GPIO_PIN_RESET);				
+				HAL_GPIO_WritePin(GPIOA, GPIO_PIN_0, GPIO_PIN_RESET);
 			}
 			else
 			{
@@ -163,6 +167,11 @@ int main(void)
 				HAL_GPIO_WritePin(GPIOC, GPIO_PIN_15, GPIO_PIN_SET);
 				HAL_Delay(50);
 				HAL_GPIO_WritePin(GPIOC, GPIO_PIN_15, GPIO_PIN_RESET);
+				
+				if(temp > 35 || temp < 0)
+				{
+					HAL_GPIO_WritePin(GPIOB, GPIO_PIN_10, GPIO_PIN_SET);
+				}
 			}
 			
 			OLED_ShowChinese(0, 2, Temp, 3);
@@ -176,43 +185,37 @@ int main(void)
 			
 			sprintf(th, "%u %%RH", humi);
 			OLED_ShowString(45, 4, (uint8_t*)th, 16);	
+			
+			sprintf(s, "%s/sensor/dht11 %.1f_%u\n", DEVICE_ID, temp, humi);
+		
+			// 将采集到的温湿度数据上传到云端平台
+			HAL_UART_Transmit(&huart2, (uint8_t*)s, strlen(s), 1000);
+			
+			// 上传光照传感器数据(ADC)
+			light = Light_Sensor_Get();
+			sprintf(s, "%s/state/light %u\n", DEVICE_ID, light);
+			HAL_UART_Transmit(&huart2, (uint8_t*)s, strlen(s), 1000);
 		}			
 		
 		HAL_Delay(10);
 		cnt += 10;
 		
-				
-//		if(DHT11_Get(&temp, &humi) == 0)
-//		{
-//			sprintf(s, "%s/sensor/dht11 %.1f_%u\n", DEVICE_ID, temp, humi);
-
-		
-			  // 将采集到的温湿度数据上传到云端平台
-//			HAL_UART_Transmit(&huart2, (uint8_t*)s, strlen(s), 1000);
-//			
-			  //printf("%.1f %u\r\n", temp, humi);  // 和上面的功能是一样的
-//		}	
-
 		
 		  // 上传有害气体传感器数据
 //		sprintf(s, "%s/sensor/qiti %d\n", DEVICE_ID, !(int)HAL_GPIO_ReadPin(GPIOC, GPIO_PIN_5));
 //		HAL_UART_Transmit(&huart2, (uint8_t*)s, strlen(s), 1000);
 //		
-  		// 上传光照传感器数据(ADC)
-//		light = Light_Sensor_Get();
-//		sprintf(s, "%s/sensor/light %u\n", DEVICE_ID, light);
-//		HAL_UART_Transmit(&huart2, (uint8_t*)s, strlen(s), 1000);				
-//		
+  						
+		
 		  // 上传 LED 的状态
-//		sprintf(s, "%s/state/led %d\n", DEVICE_ID, (int)HAL_GPIO_ReadPin(GPIOC, GPIO_PIN_1));
+//		sprintf(s, "%s/state/led %d\n", DEVICE_ID, (int)HAL_GPIO_ReadPin(GPIOA, GPIO_PIN_1));
 //		HAL_UART_Transmit(&huart2, (uint8_t*)s, strlen(s), 1000);		
 
 		
    		// 上传蜂鸣器的状态
 //		sprintf(s, "%s/state/beep %d\n", DEVICE_ID, (int)HAL_GPIO_ReadPin(GPIOC, GPIO_PIN_7));
 //		HAL_UART_Transmit(&huart2, (uint8_t*)s, strlen(s), 1000);		
-//		
-   		// ...
+
 		
 //		HAL_Delay(1200);
 		
@@ -221,6 +224,7 @@ int main(void)
 
     /* USER CODE BEGIN 3 */
   }
+	
   /* USER CODE END 3 */
 }
 
@@ -232,6 +236,7 @@ void SystemClock_Config(void)
 {
   RCC_OscInitTypeDef RCC_OscInitStruct = {0};
   RCC_ClkInitTypeDef RCC_ClkInitStruct = {0};
+  RCC_PeriphCLKInitTypeDef PeriphClkInit = {0};
 
   /** Initializes the RCC Oscillators according to the specified parameters
   * in the RCC_OscInitTypeDef structure.
@@ -258,6 +263,12 @@ void SystemClock_Config(void)
   RCC_ClkInitStruct.APB2CLKDivider = RCC_HCLK_DIV1;
 
   if (HAL_RCC_ClockConfig(&RCC_ClkInitStruct, FLASH_LATENCY_2) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  PeriphClkInit.PeriphClockSelection = RCC_PERIPHCLK_ADC;
+  PeriphClkInit.AdcClockSelection = RCC_ADCPCLK2_DIV6;
+  if (HAL_RCCEx_PeriphCLKConfig(&PeriphClkInit) != HAL_OK)
   {
     Error_Handler();
   }

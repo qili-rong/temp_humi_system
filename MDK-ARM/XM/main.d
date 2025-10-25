@@ -22,6 +22,8 @@ xm\main.o: ../Drivers/STM32F1xx_HAL_Driver/Inc/stm32f1xx_hal_exti.h
 xm\main.o: ../Drivers/STM32F1xx_HAL_Driver/Inc/stm32f1xx_hal_dma.h
 xm\main.o: ../Drivers/STM32F1xx_HAL_Driver/Inc/stm32f1xx_hal_dma_ex.h
 xm\main.o: ../Drivers/STM32F1xx_HAL_Driver/Inc/stm32f1xx_hal_cortex.h
+xm\main.o: ../Drivers/STM32F1xx_HAL_Driver/Inc/stm32f1xx_hal_adc.h
+xm\main.o: ../Drivers/STM32F1xx_HAL_Driver/Inc/stm32f1xx_hal_adc_ex.h
 xm\main.o: ../Drivers/STM32F1xx_HAL_Driver/Inc/stm32f1xx_hal_flash.h
 xm\main.o: ../Drivers/STM32F1xx_HAL_Driver/Inc/stm32f1xx_hal_flash_ex.h
 xm\main.o: ../Drivers/STM32F1xx_HAL_Driver/Inc/stm32f1xx_hal_i2c.h
@@ -29,6 +31,7 @@ xm\main.o: ../Drivers/STM32F1xx_HAL_Driver/Inc/stm32f1xx_hal_pwr.h
 xm\main.o: ../Drivers/STM32F1xx_HAL_Driver/Inc/stm32f1xx_hal_tim.h
 xm\main.o: ../Drivers/STM32F1xx_HAL_Driver/Inc/stm32f1xx_hal_tim_ex.h
 xm\main.o: ../Drivers/STM32F1xx_HAL_Driver/Inc/stm32f1xx_hal_uart.h
+xm\main.o: ../Core/Inc/adc.h
 xm\main.o: ../Core/Inc/i2c.h
 xm\main.o: ../Core/Inc/tim.h
 xm\main.o: ../Core/Inc/usart.h
@@ -38,3 +41,4 @@ xm\main.o: D:\Keil_v5\ARM\ARMCC\Bin\..\include\stdio.h
 xm\main.o: ../Core/Inc/dht11.h
 xm\main.o: ../Core/Inc/oled.h
 xm\main.o: D:\Keil_v5\ARM\ARMCC\Bin\..\include\stdlib.h
+xm\main.o: ../Core/Inc/light_sensor.h
